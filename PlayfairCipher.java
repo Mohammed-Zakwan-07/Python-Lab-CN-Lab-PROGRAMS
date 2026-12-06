@@ -1,111 +1,156 @@
-import java.util.*;
+import java.util.Scanner;
 
 public class PlayfairCipher {
-
-  static char[][] keyMatrix = new char[5][5];
-
-  static void generateKeyMatrix(String key) {
-    boolean[] used = new boolean[26];
-    key = key.toUpperCase().replace("J", "I").replaceAll("[^A-Z]", "");
-
-    int k = 0;
-    for (char c : key.toCharArray()) {
-      if (!used[c - 'A']) {
-        keyMatrix[k / 5][k % 5] = c;
-        used[c - 'A'] = true;
-        k++;
-      }
-    }
-
-    for (char c = 'A'; c <= 'Z'; c++) {
-      if (c == 'J')
-        continue;
-      if (!used[c - 'A']) {
-        keyMatrix[k / 5][k % 5] = c;
-        k++;
-      }
-    }
-  }
-
-  static int[] find(char c) {
-    for (int i = 0; i < 5; i++)
-      for (int j = 0; j < 5; j++)
-        if (keyMatrix[i][j] == c)
-          return new int[] { i, j };
-    return null;
-  }
-
-  static String prepare(String text) {
-    text = text.toUpperCase().replace("J", "I").replaceAll("[^A-Z]", "");
-    StringBuilder sb = new StringBuilder();
-
-    for (int i = 0; i < text.length(); i++) {
-      sb.append(text.charAt(i));
-      if (i + 1 < text.length() && text.charAt(i) == text.charAt(i + 1))
-        sb.append('X');
-    }
-
-    if (sb.length() % 2 != 0)
-      sb.append('X');
-
-    return sb.toString();
-  }
-
-  static String encrypt(String text) {
-    text = prepare(text);
-    StringBuilder out = new StringBuilder();
-
-    for (int i = 0; i < text.length(); i += 2) {
-      int[] a = find(text.charAt(i));
-      int[] b = find(text.charAt(i + 1));
-
-      if (a[0] == b[0]) {
-        out.append(keyMatrix[a[0]][(a[1] + 1) % 5]);
-        out.append(keyMatrix[b[0]][(b[1] + 1) % 5]);
-      } else if (a[1] == b[1]) {
-        out.append(keyMatrix[(a[0] + 1) % 5][a[1]]);
-        out.append(keyMatrix[(b[0] + 1) % 5][b[1]]);
-      } else {
-        out.append(keyMatrix[a[0]][b[1]]);
-        out.append(keyMatrix[b[0]][a[1]]);
-      }
-    }
-    return out.toString();
-  }
-
-  static String decrypt(String text) {
-    StringBuilder out = new StringBuilder();
-
-    for (int i = 0; i < text.length(); i += 2) {
-      int[] a = find(text.charAt(i));
-      int[] b = find(text.charAt(i + 1));
-
-      if (a[0] == b[0]) {
-        out.append(keyMatrix[a[0]][(a[1] + 4) % 5]);
-        out.append(keyMatrix[b[0]][(b[1] + 4) % 5]);
-      } else if (a[1] == b[1]) {
-        out.append(keyMatrix[(a[0] + 4) % 5][a[1]]);
-        out.append(keyMatrix[(b[0] + 4) % 5][b[1]]);
-      } else {
-        out.append(keyMatrix[a[0]][b[1]]);
-        out.append(keyMatrix[b[0]][a[1]]);
-      }
-    }
-    return out.toString();
-  }
+  static char[][] playfairMatrix = new char[5][5];
+  static final String ALPHA = "ABCDEFGHIKLMNOPQRSTUVWXYZ";
 
   public static void main(String[] args) {
-    Scanner sc = new Scanner(System.in);
+    Scanner in = new Scanner(System.in);
 
-    System.out.print("Enter key: ");
-    String key = sc.nextLine();
-    generateKeyMatrix(key);
+    System.out.println("Enter Keyword (A-Z):");
+    String key = in.next().toUpperCase();
 
-    System.out.print("Enter plaintext: ");
-    String plain = sc.nextLine();
+    System.out.println("Enter Plaintext (A-Z):");
+    String mess = in.next().toUpperCase();
 
-    String cipher = encrypt(plain);
-    System.out.println("Encrypted: " + cipher);
-    System.out.println("Decrypted: " + decrypt(cipher));
+    System.out.println("Enter Dummy char (A-Z, not in plaintext):");
+    char fill = Character.toUpperCase(in.next().charAt(0));
+    if (fill == 'J') {
+      fill = 'I';
+    }
+
+    createPlayfairMatrix(key);
+    System.out.println("\nMatrix:");
+    printMatrix(playfairMatrix);
+
+    char[][] pairs = prepString(mess, fill);
+    String eMess = cryptMes(pairs, 1);
+    String dMess = cryptMes(toPairs(eMess), -1);
+
+    System.out.println("\nEncrypted Message: " + eMess);
+    System.out.println("Decrypted Message: " + dMess);
+
+    in.close();
+  }
+
+  static void createPlayfairMatrix(String key) {
+    for (int r = 0; r < 5; r++) {
+      for (int c = 0; c < 5; c++) {
+        playfairMatrix[r][c] = '\0';
+      }
+    }
+
+    int pos = 0;
+    String combined = (key + ALPHA).toUpperCase();
+    for (int i = 0; i < combined.length() && pos < 25; i++) {
+      char ch = combined.charAt(i);
+      if (ch < 'A' || ch > 'Z') {
+        continue;
+      }
+      if (ch == 'J') {
+        ch = 'I';
+      }
+      if (getIndexChar(ch)[0] == -1) {
+        playfairMatrix[pos / 5][pos % 5] = ch;
+        pos++;
+      }
+    }
+  }
+
+  static int[] getIndexChar(char c) {
+    if (c == 'J') {
+      c = 'I';
+    }
+    for (int pos = 0; pos < 25; pos++) {
+      if (playfairMatrix[pos / 5][pos % 5] == c) {
+        return new int[] { pos / 5, pos % 5 };
+      }
+    }
+    return new int[] { -1, -1 };
+  }
+
+  static void printMatrix(char[][] mat) {
+    for (char[] row : mat) {
+      for (char ch : row) {
+        System.out.print(ch + " ");
+      }
+      System.out.println();
+    }
+  }
+
+  static char[][] prepString(String str, char fill) {
+    StringBuilder sb = new StringBuilder();
+    int i = 0;
+
+    while (i < str.length()) {
+      char first = str.charAt(i);
+      if (first < 'A' || first > 'Z') {
+        i++;
+        continue;
+      }
+      if (first == 'J') {
+        first = 'I';
+      }
+
+      if (i + 1 >= str.length()) {
+        sb.append(first).append(fill);
+        i++;
+      } else {
+        char second = str.charAt(i + 1);
+        if (second < 'A' || second > 'Z') {
+          i++;
+          continue;
+        }
+        if (second == 'J') {
+          second = 'I';
+        }
+
+        if (first == second) {
+          sb.append(first).append(fill);
+          i++; // Consume only first char; second will be paired next
+        } else {
+          sb.append(first).append(second);
+          i += 2; // Consume both chars
+        }
+      }
+    }
+
+    return toPairs(sb.toString());
+  }
+
+  static char[][] toPairs(String text) {
+    char[][] pairs = new char[text.length() / 2][2];
+    for (int i = 0; i < text.length(); i += 2) {
+      pairs[i / 2][0] = text.charAt(i);
+      pairs[i / 2][1] = text.charAt(i + 1);
+    }
+    return pairs;
+  }
+
+  static String cryptMes(char[][] mess, int move) {
+    StringBuilder result = new StringBuilder();
+    for (char[] set : mess) {
+      int[] a = getIndexChar(set[0]);
+      int[] b = getIndexChar(set[1]);
+
+      if (a[0] == -1 || b[0] == -1) {
+        continue;
+      }
+
+      if (a[0] != b[0] && a[1] != b[1]) {
+        // Rectangle rule
+        result.append(playfairMatrix[a[0]][b[1]]);
+        result.append(playfairMatrix[b[0]][a[1]]);
+      } else if (a[0] == b[0]) {
+        // Same row
+        result.append(playfairMatrix[a[0]][Math.floorMod(a[1] + move, 5)]);
+        result.append(playfairMatrix[b[0]][Math.floorMod(b[1] + move, 5)]);
+      } else {
+        // Same column
+        result.append(playfairMatrix[Math.floorMod(a[0] + move, 5)][a[1]]);
+        result.append(playfairMatrix[Math.floorMod(b[0] + move, 5)][b[1]]);
+      }
+    }
+    return result.toString();
   }
 }
